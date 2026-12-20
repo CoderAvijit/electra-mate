@@ -1,122 +1,131 @@
 import React, { useState } from 'react';
-import '../App.css';
+import { Link, useSearchParams } from 'react-router-dom';
+import { sendRequest } from '../api';
+import business from '../business';
+import services from '../services';
+import usePageMeta from '../usePageMeta';
 
-function RequestForm() {
-  const [formData, setFormData] = useState({
+// Accepts "98765 43210", "+91 98765-43210" or "098765 43210". Returns ten digits or null.
+const tenDigits = (value) => {
+  const match = value.replace(/[\s-]/g, '').match(/^(?:\+?91|0)?([6-9]\d{9})$/);
+  return match ? match[1] : null;
+};
+
+export default function RequestForm() {
+  usePageMeta('Request a repair', `Send a repair request to ${business.name}, ${business.town}.`);
+  const [params] = useSearchParams();
+  const chosen = services.find((s) => s.slug === params.get('service'));
+
+  const [form, setForm] = useState({
     name: '',
     phone: '',
     email: '',
     location: '',
-    serviceType: '',
-    message: '',
+    serviceType: chosen ? chosen.name : '',
+    message: params.get('problem') || '',
   });
+  const [phoneError, setPhoneError] = useState('');
+  const [status, setStatus] = useState('idle'); // idle | sending | sent | failed
+  const [trackingNumber, setTrackingNumber] = useState('');
 
-  const [responseMessage, setResponseMessage] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData({ ...formData, [name]: value });
+  const handleChange = ({ target: { name, value } }) => {
+    setForm((current) => ({ ...current, [name]: value }));
+    if (name === 'phone') setPhoneError('');
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    setResponseMessage(''); // Clear any previous messages
-
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    const digits = tenDigits(form.phone);
+    if (!digits) {
+      setPhoneError('Enter a 10-digit mobile number, such as 98765 43210.');
+      document.getElementById('phone').focus();
+      return;
+    }
+    setStatus('sending');
     try {
-      const response = await fetch(
-        process.env.REACT_APP_API_URL || 'https://electra-mate-production.up.railway.app/api/request/send',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(formData),
-        }
-      );
-
-      if (response.ok) {
-        setResponseMessage('Request Received! Thank You! ♥');
-      } else {
-        const errorData = await response.json();
-        setResponseMessage(`Error: ${errorData.message || 'Something went wrong'}`);
-      }
+      const saved = await sendRequest({ ...form, phone: `+91${digits}` });
+      setTrackingNumber(saved.trackingNumber || '');
+      setStatus('sent');
+      window.scrollTo(0, 0);
     } catch (error) {
-      setResponseMessage('Failed to send request. Please try again later.');
-    } finally {
-      setIsSubmitting(false);
+      setStatus('failed');
     }
   };
 
-  return (
-    <div className="request-form">
-      <h2 className="form-header">Raise a Service Request</h2>
-      <form onSubmit={handleSubmit} className="form-container">
-        <input
-          type="text"
-          name="name"
-          placeholder="Your Name"
-          value={formData.name}
-          onChange={handleChange}
-          aria-label="Your Name"
-          required
-        />
-        <input
-          type="text"
-          name="phone"
-          placeholder="Phone Number (e.g., +9199xxxxxxxx)"
-          value={formData.phone}
-          onChange={handleChange}
-          pattern="^\+91[6-9][0-9]{9}$"
-          title="Phone number must be in the format +9199xxxxxxxx"
-          aria-label="Phone Number"
-          required
-        />
-        <input
-          type="email"
-          name="email"
-          placeholder="Email Address"
-          value={formData.email}
-          onChange={handleChange}
-          aria-label="Email Address"
-          required
-        />
-        <input
-          type="text"
-          name="location"
-          placeholder="Location"
-          value={formData.location}
-          onChange={handleChange}
-          aria-label="Location"
-          required
-        />
-        <select
-          name="serviceType"
-          value={formData.serviceType}
-          onChange={handleChange}
-          aria-label="Service Type"
-          required
-        >
-          <option value="">Select Service Type</option>
-          <option value="TV Repair">TV Repair</option>
-          <option value="AC Maintenance">AC Maintenance</option>
-          <option value="Refrigerator Fix">Refrigerator Fix</option>
-          <option value="Heater Repair">Heater Repair</option>
-        </select>
-        <textarea
-          name="message"
-          placeholder="Additional Message"
-          value={formData.message}
-          onChange={handleChange}
-          aria-label="Additional Message"
-          required
-        ></textarea>
-        <button type="submit" className="submit-button" disabled={isSubmitting}>
-          {isSubmitting ? 'Submitting...' : 'Submit Request'}
-        </button>
-      </form>
-      {responseMessage && <p className="response-message">{responseMessage}</p>}
+  if (status === 'sent') {
+    return (
+      <section className="wrap section form-page" role="status">
+        <h1>Request sent</h1>
+        <p className="lead">
+          Thank you, {form.name}. We’ll contact you on {form.phone} about your request.
+        </p>
+        {trackingNumber && (
+          <div className="ticket">
+            <p>Your request number</p>
+            <p className="ticket-number">{trackingNumber}</p>
+            <p>Write it down or take a screenshot. You need it, with your phone number, to track the repair.</p>
+            <Link className="button" to={`/track?number=${trackingNumber}`}>Track this repair</Link>
+          </div>
+        )}
+        <p>Need to add something? Call <a href={business.phoneLink}>{business.phoneDisplay}</a>.</p>
+      </section>
+    );
+  }
+
+  const field = (name, label, props) => (
+    <div className="field">
+      <label htmlFor={name}>{label}</label>
+      <input id={name} name={name} value={form[name]} onChange={handleChange} required {...props} />
     </div>
   );
-}
 
-export default RequestForm;
+  return (
+    <section className="wrap section form-page">
+      <h1>Request a repair</h1>
+      <p className="lead">
+        Tell us what’s wrong and we’ll contact you. In a hurry?{' '}
+        <a href={business.phoneLink}>Call {business.phoneDisplay}</a>.
+      </p>
+      <form onSubmit={handleSubmit}>
+        <div className="field">
+          <label htmlFor="serviceType">What needs repair?</label>
+          <select id="serviceType" name="serviceType" value={form.serviceType} onChange={handleChange} required>
+            <option value="">Choose one</option>
+            {services.map((s) => <option key={s.slug}>{s.name}</option>)}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="message">What is the problem?</label>
+          <textarea id="message" name="message" rows="4" maxLength="500" value={form.message} onChange={handleChange} required />
+        </div>
+        {field('name', 'Your name', { type: 'text', autoComplete: 'name' })}
+        <div className="field">
+          <label htmlFor="phone">Mobile number</label>
+          <input
+            id="phone"
+            name="phone"
+            type="tel"
+            autoComplete="tel"
+            value={form.phone}
+            onChange={handleChange}
+            aria-invalid={Boolean(phoneError)}
+            aria-describedby={phoneError ? 'phone-error' : undefined}
+            required
+          />
+          {phoneError && <p id="phone-error" className="error">{phoneError}</p>}
+        </div>
+        {field('email', 'Email', { type: 'email', autoComplete: 'email' })}
+        {field('location', 'Village or area', { type: 'text', autoComplete: 'address-level2' })}
+        {status === 'failed' && (
+          <p className="error error-box" role="alert">
+            Your request wasn’t sent. Try again, or call{' '}
+            <a href={business.phoneLink}>{business.phoneDisplay}</a>.
+          </p>
+        )}
+        <button type="submit" className="button" disabled={status === 'sending'}>
+          {status === 'sending' ? 'Sending…' : 'Send request'}
+        </button>
+      </form>
+    </section>
+  );
+}
