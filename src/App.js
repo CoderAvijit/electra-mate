@@ -16,13 +16,13 @@ function App() {
     <Router>
       <SpeedInsights />
       <Routes>
-        <Route path="/admin" element={<Admin />} />
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
           {services.map((service) => (
             <Route key={service.slug} path={`/${service.slug}`} element={<ServicePage service={service} />} />
           ))}
           <Route path="/request-form" element={<RequestForm />} />
+          <Route path="/admin" element={<Admin />} />
           <Route path="/track" element={<Track />} />
           <Route path="*" element={<NotFound />} />
         </Route>

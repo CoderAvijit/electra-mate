@@ -32,6 +32,7 @@ function Header() {
             <NavLink key={slug} to={`/${slug}`} aria-label={name}>{short}</NavLink>
           ))}
           <NavLink to="/track">Track repair</NavLink>
+          <NavLink to="/admin">Admin</NavLink>
           <a className="nav-phone" href={business.phoneLink}><PhoneIcon />{business.phoneDisplay}</a>
           <Link className="button button-small" to="/request-form">Request a repair</Link>
         </nav>
@@ -51,8 +52,7 @@ function Footer() {
         </div>
         <p>
           <a href={business.phoneLink}>{business.phoneDisplay}</a><br />
-          <a href={`mailto:${business.email}`}>{business.email}</a><br />
-          <Link to="/admin">Shop login</Link>
+          <a href={`mailto:${business.email}`}>{business.email}</a>
         </p>
         <p className="credit">
           <img src={avatar} alt="" width="40" height="40" />
@@ -77,7 +77,7 @@ export default function Layout() {
       <Header />
       <main id="main"><Outlet /></main>
       <Footer />
-      <div className="action-bar">
+      {pathname !== '/admin' && <div className="action-bar">
         <a className="button button-light" href={business.phoneLink}><PhoneIcon />Call</a>
         {business.whatsapp && (
           <a className="button button-light" href={`https://wa.me/${business.whatsapp}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
@@ -85,7 +85,7 @@ export default function Layout() {
         {pathname !== '/request-form' && (
           <Link className="button" to="/request-form">Request</Link>
         )}
-      </div>
+      </div>}
     </>
   );
 }

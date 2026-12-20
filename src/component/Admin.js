@@ -1,7 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { listRepairs, updateRepair } from '../api';
-import business from '../business';
 import { STATUSES, formatDate } from '../repairStatus';
 import usePageMeta from '../usePageMeta';
 
@@ -37,7 +35,7 @@ function Login({ onLogin, notice }) {
 
   return (
     <section className="wrap section form-page">
-      <h1>Shop login</h1>
+      <h1>Admin sign in</h1>
       <form onSubmit={handleSubmit}>
         <div className="field">
           <label htmlFor="username">Username</label>
@@ -178,7 +176,10 @@ function Dashboard({ auth, onLogout }) {
 
   return (
     <section className="wrap admin">
-      <h1>Repair requests</h1>
+      <div className="admin-top">
+        <h1>Repair requests</h1>
+        <button type="button" className="button button-line button-small" onClick={() => onLogout()}>Sign out</button>
+      </div>
       <div className="filters" role="group" aria-label="Filter by status">
         {filters.map(([key, label, count]) => (
           <button key={key} type="button" aria-pressed={status === key} onClick={() => setStatus(key)}>{label} <span>{count}</span></button>
@@ -208,7 +209,7 @@ function Dashboard({ auth, onLogout }) {
 }
 
 export default function Admin() {
-  usePageMeta('Shop admin');
+  usePageMeta('Admin');
   const [auth, setAuth] = useState(() => sessionStorage.getItem(STORAGE_KEY));
   const [notice, setNotice] = useState('');
 
@@ -231,15 +232,7 @@ export default function Admin() {
     setAuth(null);
   }, []);
 
-  return (
-    <>
-      <header className="header">
-        <div className="wrap header-row">
-          <Link to="/" className="brand"><span className="brand-name">{business.name}</span></Link>
-          {auth && <button type="button" className="button button-line button-small" onClick={() => logout()}>Sign out</button>}
-        </div>
-      </header>
-      <main>{auth ? <Dashboard auth={auth} onLogout={logout} /> : <Login onLogin={login} notice={notice} />}</main>
-    </>
-  );
+  return auth
+    ? <Dashboard auth={auth} onLogout={logout} />
+    : <Login onLogin={login} notice={notice} />;
 }
